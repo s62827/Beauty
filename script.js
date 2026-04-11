@@ -25,10 +25,11 @@ async function setupFaceDetection() {
 setupFaceDetection();
 
 async function detectFace() {
+    console.log("偵測中的影片尺寸:", video.videoWidth, "x", video.videoHeight);
+    
     if (!detector || !video || video.readyState < 2) {
         requestAnimationFrame(detectFace);
         return;
-        console.log("偵測中的影片尺寸:", video.videoWidth, "x", video.videoHeight);
     }
 
     try {
