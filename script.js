@@ -28,6 +28,7 @@ async function detectFace() {
     if (!detector || !video || video.readyState < 2) {
         requestAnimationFrame(detectFace);
         return;
+        console.log("偵測中的影片尺寸:", video.videoWidth, "x", video.videoHeight);
     }
 
     try {
