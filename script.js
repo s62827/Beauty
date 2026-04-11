@@ -33,7 +33,9 @@ async function detectFace() {
     }
 
     try {
-        const faces = await detector.estimateFaces(video);
+       const faces = await detector.estimateFaces(video, {
+            flipHorizontal: true, // 核心：將這裡設為 true，讓偵測座標與鏡像畫面同步
+            staticImageMode: false});
         
         // --- 偵測日誌 ---
         if (faces.length > 0) {
