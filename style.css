@@ -1,0 +1,6 @@
+.camera-box {
+         background: #2d2d2d; border-radius: 15px; position: relative; overflow: hidden;
+         }
+.hidden {
+         display: none; 
+        }
