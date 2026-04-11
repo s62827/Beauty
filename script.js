@@ -85,35 +85,43 @@ async function requestCamera() {
             audio: false 
         });
         
+        // 1. 建立影片元素 (只建立一次！)
         video = document.createElement('video');
+        video.id = 'webcam-video'; // 設定 ID 給 CSS 翻轉使用
         video.srcObject = stream;
         video.autoplay = true;
         video.playsInline = true;
+        
+        // 2. 設定影片樣式
         video.style.width = "100%";
         video.style.height = "100%";
         video.style.objectFit = "cover";
 
+        // 3. 取得容器與畫布
         const container = document.querySelector('.camera-box');
         canvas = document.getElementById('makeup-canvas');
         ctx = canvas.getContext('2d');
 
+        // 4. 清除狀態文字並放入影片與畫布
         container.innerHTML = ''; 
         container.appendChild(video);
         container.appendChild(canvas); 
 
+        // 5. 設定畫布尺寸並啟動偵測
         video.onloadedmetadata = () => {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
-            console.log("🎬 影片已載入，啟動偵測循環...");
+            console.log("🎬 影片已載入，解析度：", canvas.width, "x", canvas.height);
             detectFace(); 
         };
 
+        // 6. 切換介面
         document.getElementById('step-start').classList.add('hidden');
         document.getElementById('step-main').classList.remove('hidden');
 
     } catch (err) {
         console.error("鏡頭啟動失敗:", err);
-        alert("無法開啟鏡頭，請檢查 HTTPS 或權限。");
+        alert("無法開啟鏡頭，請檢查權限。");
     }
 }
 
