@@ -11,8 +11,11 @@ async function setupFaceDetection() {
         const model = faceLandmarksDetection.SupportedModels.MediaPipeFaceMesh;
         const detectorConfig = {
             runtime: 'tfjs',
-            refineLandmarks: true,
-            solutionPath: 'https://cdn.jsdelivr.net/npm/@mediapipe/face_mesh'
+            refineLandmarks: true, // 取得更細緻的五官地標
+            maxFaces: 1,           // 只偵測一張臉以提高效能
+            // 這裡嘗試降低門檻，讓模型「不那麼挑剔」
+            minFaceDetectionConfidence: 0.3, 
+            minFacePresenceConfidence: 0.3
         };
         detector = await faceLandmarksDetection.createDetector(model, detectorConfig);
         console.log("✅ AI 臉部偵測模型已就緒");
@@ -24,49 +27,46 @@ async function setupFaceDetection() {
 // 頁面載入後立刻執行
 setupFaceDetection();
 
+let frameCount = 0; // 用來確認程式真的有在跑
+
 async function detectFace() {
-    console.log("偵測中的影片尺寸:", video.videoWidth, "x", video.videoHeight);
-    
     if (!detector || !video || video.readyState < 2) {
         requestAnimationFrame(detectFace);
         return;
     }
 
     try {
-       const faces = await detector.estimateFaces(video, {
-            flipHorizontal: true, // 核心：將這裡設為 true，讓偵測座標與鏡像畫面同步
-            staticImageMode: false});
-        
-        // --- 偵測日誌 ---
-        if (faces.length > 0) {
-            console.log("找到臉了！座標：", faces[0].keypoints[33]); 
-        } else {
-            // 如果一直顯示 0，代表 AI 看不懂畫面，請增加光線或靠近鏡頭
-            console.log("偵測中，但沒看到臉..."); 
-        }
+        // 使用 VIDEO 模式參數
+        const faces = await detector.estimateFaces(video, {
+            flipHorizontal: true, // 與 CSS 鏡像同步
+            staticImageMode: false
+        });
 
-        // 強制設定畫布背景為透明，確保沒有被遮擋
         ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-        if (faces.length > 0) {
+        if (faces && faces.length > 0) {
             const keypoints = faces[0].keypoints;
             const leftEye = keypoints[33]; 
-            
-            // 畫一個超級大的顯眼圓點來測試
-            ctx.fillStyle = "red"; // 先用紅色最明顯
-            ctx.beginPath();
-            ctx.arc(leftEye.x, leftEye.y, 15, 0, Math.PI * 2);
-            ctx.fill();
-            
-            // 畫一條橫跨畫面的線，確認 Canvas 真的有在動
-            ctx.strokeStyle = "yellow";
-            ctx.lineWidth = 2;
-            ctx.strokeRect(10, 10, canvas.width - 20, canvas.height - 20);
+
+            if (leftEye) {
+                // 如果偵測到，在主控台印出座標
+                if (frameCount % 30 === 0) console.log("📍 偵測到臉部座標：", leftEye.x, leftEye.y);
+
+                // 改用亮綠色圓點測試
+                ctx.fillStyle = "#00FF00"; 
+                ctx.beginPath();
+                ctx.arc(leftEye.x, leftEye.y, 10, 0, Math.PI * 2);
+                ctx.fill();
+            }
+        } else {
+            // 每 60 影格提示一次沒看到臉，避免洗版
+            if (frameCount % 60 === 0) console.log("🔍 搜尋臉部中...");
         }
     } catch (err) {
-        console.error("偵測過程出錯:", err);
+        console.error("偵測異常:", err);
     }
 
+    frameCount++;
     requestAnimationFrame(detectFace);
 }
 function drawOnLandmark(point) {
