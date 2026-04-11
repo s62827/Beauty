@@ -1,5 +1,9 @@
 .camera-box {
          background: #2d2d2d; border-radius: 15px; position: relative; overflow: hidden;
+         #webcam-video, #makeup-canvas {
+             transform: scaleX(-1);
+             -webkit-transform: scaleX(-1);
+         }
          }
 .hidden {
          display: none; 
