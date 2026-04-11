@@ -4,7 +4,7 @@ let canvas = null;
 let ctx = null;
 let detector = null;
 
-// 2. 初始化模型 (優化版)
+// 2. 初始化模型 (優化版：降低門檻並明確設定 VIDEO 模式)
 async function setupFaceDetection() {
     console.log("正在載入 AI 模型...");
     try {
@@ -12,8 +12,8 @@ async function setupFaceDetection() {
         const detectorConfig = {
             runtime: 'tfjs',
             refineLandmarks: true, // 取得更細緻的五官地標
-            maxFaces: 1,           // 只偵測一張臉以提高效能
-            // 這裡嘗試降低門檻，讓模型「不那麼挑剔」
+            maxFaces: 1,           // 限制偵測一張臉以提升效能
+            // 降低門檻，讓模型在光線普通時也能抓到臉
             minFaceDetectionConfidence: 0.3, 
             minFacePresenceConfidence: 0.3
         };
@@ -24,53 +24,50 @@ async function setupFaceDetection() {
     }
 }
 
-// 頁面載入後立刻執行
 setupFaceDetection();
 
-let frameCount = 0; // 用來確認程式真的有在跑
-
+// 3. 偵測循環
+let frameCount = 0;
 async function detectFace() {
+    // 檢查準備狀態
     if (!detector || !video || video.readyState < 2) {
         requestAnimationFrame(detectFace);
         return;
     }
 
     try {
-        // 使用 VIDEO 模式參數
+        // 重要：加入 flipHorizontal 同步你的 CSS 鏡像效果
         const faces = await detector.estimateFaces(video, {
-            flipHorizontal: true, // 與 CSS 鏡像同步
+            flipHorizontal: true, 
             staticImageMode: false
         });
 
-        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        ctx.clearRect(0, 0, canvas.width, canvas.height); 
 
         if (faces && faces.length > 0) {
             const keypoints = faces[0].keypoints;
+            
+            // 點 33 是左眼角
             const leftEye = keypoints[33]; 
-
+            
             if (leftEye) {
-                // 如果偵測到，在主控台印出座標
-                if (frameCount % 30 === 0) console.log("📍 偵測到臉部座標：", leftEye.x, leftEye.y);
-
-                // 改用亮綠色圓點測試
-                ctx.fillStyle = "#00FF00"; 
-                ctx.beginPath();
-                ctx.arc(leftEye.x, leftEye.y, 10, 0, Math.PI * 2);
-                ctx.fill();
+                // 每 30 幀在控制台印一次座標，確認有在跑
+                if (frameCount % 30 === 0) console.log("📍 抓到臉了！座標：", leftEye.x, leftEye.y);
+                drawOnLandmark(leftEye);
             }
         } else {
-            // 每 60 影格提示一次沒看到臉，避免洗版
-            if (frameCount % 60 === 0) console.log("🔍 搜尋臉部中...");
+            if (frameCount % 60 === 0) console.log("🔍 搜尋臉部中... (請確保臉部在畫面中央且光線充足)");
         }
     } catch (err) {
-        console.error("偵測異常:", err);
+        console.error("偵測過程出錯:", err);
     }
 
     frameCount++;
     requestAnimationFrame(detectFace);
 }
+
 function drawOnLandmark(point) {
-    ctx.fillStyle = "rgba(255, 192, 203, 0.9)"; // 加深一點粉色
+    ctx.fillStyle = "#00FF00"; // 改用亮綠色，在畫面中最顯眼，方便確認
     ctx.beginPath();
     ctx.arc(point.x, point.y, 8, 0, Math.PI * 2);
     ctx.fill();
@@ -85,47 +82,40 @@ async function requestCamera() {
             audio: false 
         });
         
-        // 1. 建立影片元素 (只建立一次！)
         video = document.createElement('video');
-        video.id = 'webcam-video'; // 設定 ID 給 CSS 翻轉使用
+        video.id = 'webcam-video'; // 設定 ID 給 CSS 鏡像使用
         video.srcObject = stream;
         video.autoplay = true;
         video.playsInline = true;
-        
-        // 2. 設定影片樣式
         video.style.width = "100%";
         video.style.height = "100%";
         video.style.objectFit = "cover";
 
-        // 3. 取得容器與畫布
         const container = document.querySelector('.camera-box');
         canvas = document.getElementById('makeup-canvas');
         ctx = canvas.getContext('2d');
 
-        // 4. 清除狀態文字並放入影片與畫布
         container.innerHTML = ''; 
         container.appendChild(video);
         container.appendChild(canvas); 
 
-        // 5. 設定畫布尺寸並啟動偵測
         video.onloadedmetadata = () => {
             canvas.width = video.videoWidth;
             canvas.height = video.videoHeight;
-            console.log("🎬 影片已載入，解析度：", canvas.width, "x", canvas.height);
+            console.log("🎬 影片解析度：", canvas.width, "x", canvas.height);
             detectFace(); 
         };
 
-        // 6. 切換介面
         document.getElementById('step-start').classList.add('hidden');
         document.getElementById('step-main').classList.remove('hidden');
 
     } catch (err) {
         console.error("鏡頭啟動失敗:", err);
-        alert("無法開啟鏡頭，請檢查權限。");
+        alert("無法開啟鏡頭，請確認是否為 HTTPS 環境並允許權限。");
     }
 }
 
-// --- 其他功能保留 ---
+// 其他按鈕功能
 function selectCategory(cat) { console.log("選擇類別:", cat); }
 function goToCompare() {
     document.getElementById('step-main').classList.add('hidden');
